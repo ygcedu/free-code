@@ -484,6 +484,7 @@ export async function runHeadless(
     forkSession: boolean | undefined
     rewindFiles: string | undefined
     enableAuthStatus: boolean | undefined
+    awaitInitialize?: boolean
     agent: string | undefined
     workload: string | undefined
     setupTrigger?: 'init' | 'maintenance' | undefined
@@ -1000,6 +1001,7 @@ function runHeadlessStreaming(
     replayUserMessages?: boolean | undefined
     includePartialMessages?: boolean | undefined
     enableAuthStatus?: boolean | undefined
+    awaitInitialize?: boolean
     agent?: string | undefined
     setSDKStatus?: (status: SDKStatus) => void
     promptSuggestions?: boolean | undefined
@@ -2877,6 +2879,15 @@ function runHeadlessStreaming(
             }
           }
 
+          const launchMcpServers = message.request.mcpServers
+          let mcpServersApplied: boolean | undefined
+          if (!initialized && options.awaitInitialize && launchMcpServers) {
+            await applyMcpServerChanges({ ...sdkMcpConfigs, ...launchMcpServers })
+            mcpServersApplied = Object.keys(launchMcpServers).every(name =>
+              Object.hasOwn(dynamicMcpState.configs, name),
+            )
+          }
+
           await handleInitializeRequest(
             message.request,
             message.request_id,
@@ -2889,6 +2900,7 @@ function runHeadlessStreaming(
             options,
             agents,
             getAppState,
+            mcpServersApplied,
           )
 
           // Enable prompt suggestions in AppState when SDK consumer opts in.
@@ -4351,6 +4363,7 @@ async function handleInitializeRequest(
   },
   agents: AgentDefinition[],
   getAppState: () => AppState,
+  mcpServersApplied?: boolean,
 ): Promise<void> {
   if (initialized) {
     output.enqueue({
@@ -4479,6 +4492,7 @@ async function handleInitializeRequest(
       apiProvider: getAPIProvider(),
     },
     pid: process.pid,
+    mcp_servers_applied: mcpServersApplied,
   }
 
   if (isFastModeEnabled() && isFastModeAvailable()) {

@@ -900,6 +900,32 @@ async function run(): Promise<CommanderCommand> {
     });
   }
   const program = new CommanderCommand().configureHelp(createSortedHelpConfig()).enablePositionalOptions();
+  program.addOption(new Option('--await-initialize', 'Load SDK session configuration from stdin').hideHelp());
+  const parseOptions = program.parseOptions.bind(program);
+  program.parseOptions = argv => {
+    const parsed = parseOptions(argv);
+    if (parsed.unknown.length === 0 ||
+      parsed.operands[0] === 'help' ||
+      program.commands.some(command => command.name() === parsed.operands[0] || command.aliases().includes(parsed.operands[0]!))) {
+      return parsed;
+    }
+
+    // Commander puts everything after the first unknown flag in `unknown`
+    // except recognized options. Keep prompt text and help, and honor `--`.
+    const result: typeof parsed = { operands: parsed.operands, unknown: [] };
+    for (const [index, arg] of parsed.unknown.entries()) {
+      if (arg === '--') {
+        result.operands.push(...parsed.unknown.slice(index + 1));
+        break;
+      }
+      if (arg === '--help' || arg === '-h') {
+        result.unknown.push(arg);
+      } else if (arg === '-' || !arg.startsWith('-')) {
+        result.operands.push(arg);
+      }
+    }
+    return result;
+  };
   profileCheckpoint('run_commander_initialized');
 
   // Use preAction hook to run initialization only when executing a command,
@@ -2853,6 +2879,7 @@ async function run(): Promise<CommanderCommand> {
         resumeSessionAt: options.resumeSessionAt || undefined,
         rewindFiles: options.rewindFiles,
         enableAuthStatus: options.enableAuthStatus,
+        awaitInitialize: options.awaitInitialize === true,
         agent: agentCli,
         workload: options.workload,
         setupTrigger: setupTrigger ?? undefined,

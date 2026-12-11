@@ -62,6 +62,7 @@ export const SDKControlInitializeRequestSchema = lazySchema(() =>
         .record(HookEventSchema(), z.array(SDKHookCallbackMatcherSchema()))
         .optional(),
       sdkMcpServers: z.array(z.string()).optional(),
+      mcpServers: z.record(z.string(), McpServerConfigForProcessTransportSchema()).optional(),
       jsonSchema: z.record(z.string(), z.unknown()).optional(),
       systemPrompt: z.string().optional(),
       appendSystemPrompt: z.string().optional(),
@@ -88,6 +89,7 @@ export const SDKControlInitializeResponseSchema = lazySchema(() =>
         .optional()
         .describe('@internal CLI process PID for tmux socket isolation'),
       fast_mode_state: FastModeStateSchema().optional(),
+      mcp_servers_applied: z.boolean().optional(),
     })
     .describe(
       'Response from session initialization with available commands, models, and account info.',
